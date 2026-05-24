@@ -14,23 +14,27 @@ const sunset = document.querySelector('#sunset');
 const icon = document.querySelector('#icon');
 const day = document.querySelector('#day');
 
+const hebrewRegex = /[֐-׿]/;
 
 form.addEventListener('submit', event => {
     event.preventDefault();
-    var city = cityInput.value.trim();
-    const hebrewRegex = /[\u0590-\u05FF]/; // regex to check for Hebrew characters
-    const language = hebrewRegex.test(city) ? 'he' : 'en'; // determine language based on input
+    const city = cityInput.value.trim();
+    const language = hebrewRegex.test(city) ? 'he' : 'en';
     const url = `https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${API_KEY}&units=metric&lang=${language}`;
 
     fetch(url)
         .then(response => response.json())
         .then(data => {
+            if (data.cod !== "200") {
+                document.querySelector('.forecast').innerHTML = `<p class="error">City not found. Please try again.</p>`;
+                return;
+            }
             const forecastData = data.list.filter((item, index) => index % 8 === 0);
 
             const forecastHtml = forecastData.map(day => `
         <div id="day">
           <div>${formatDate(day.dt, language)}</div>
-          <div><img src="http://openweathermap.org/img/wn/${day.weather[0].icon}@2x.png"alt="${day.weather[0].description}/></div>
+          <div><img src="http://openweathermap.org/img/wn/${day.weather[0].icon}@2x.png" alt="${day.weather[0].description}" /></div>
           <div class="temp"><p>${day.main.temp.toFixed(0)}°C</p></div>
           <div class="description">${day.weather[0].description}</div>
         </div>
@@ -38,21 +42,24 @@ form.addEventListener('submit', event => {
             document.querySelector('.forecast').innerHTML = forecastHtml;
             weatherContainer.style.display = 'block';
         })
-        .catch(error => console.error(error));
+        .catch(error => {
+            console.error(error);
+            document.querySelector('.forecast').innerHTML = `<p class="error">Failed to load forecast. Please check your connection.</p>`;
+        });
 
-    // Get current weather data
-    var API_URL = "https://api.openweathermap.org/data/2.5/weather?q=" + city + "&appid=" + API_KEY;
-    // Check if input city is in Hebrew
-    if (hebrewRegex.test(city)) {
-        API_URL += "&lang=he";
-    }
+    // Get current weather data with metric units to avoid manual Kelvin conversion
+    const API_URL = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${API_KEY}&units=metric&lang=${language}`;
     fetch(API_URL)
         .then(response => response.json())
         .then(data => {
-            var temp = Math.round(data.main.temp - 273.15);
+            if (data.cod !== 200) {
+                $("#cityName").text("City not found");
+                return;
+            }
+            const tempVal = Math.round(data.main.temp);
             if (language === "he") {
                 $("#cityName").text(city);
-                $("#temp").text(String(temp) + "°C");
+                $("#temp").text(String(tempVal) + "°C");
                 $("#humidity").text("לחות: " + data.main.humidity + "%");
                 $("#windSpeed").text(data.wind.speed + "m/s" + " :מהירות הרוח");
                 $("#desc").text("תיאור" + ": " + data.weather[0].description);
@@ -65,7 +72,7 @@ form.addEventListener('submit', event => {
                 );
             } else {
                 $("#cityName").text(data.name);
-                $("#temp").text(temp + "°C");
+                $("#temp").text(tempVal + "°C");
                 $("#humidity").text("Humidity: " + data.main.humidity + "%");
                 $("#windSpeed").text("Wind Speed: " + data.wind.speed + "m/s");
                 $("#desc").text("Description: " + data.weather[0].description);
@@ -73,8 +80,11 @@ form.addEventListener('submit', event => {
                 $("#sunset").text("Sunset: " + new Date(data.sys.sunset * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
                 $("#icon").html("<img src='http://openweathermap.org/img/wn/" + data.weather[0].icon + "@4x.png'>");
             }
-            // show weatherData div
             $("#day").show();
+        })
+        .catch(error => {
+            console.error(error);
+            $("#cityName").text("Error loading weather data");
         });
 });
 
@@ -91,17 +101,13 @@ function detectLanguage(text) {
 }
 
 window.addEventListener('load', function() {
-    // Set default city to "Tel Aviv"
     document.getElementById("city").value = "Tel Aviv";
-    // Call submit function on form
     document.getElementById("submit-btn").click();
-    // Clears the search bar
     document.getElementById("city").value = "";
 });
 
 
-
-//////////**********************load screen*************************//////////// 
+//////////**********************load screen*************************////////////
 setTimeout(function() {
     const loadingScreen = document.querySelector('.loading');
     const spinner = document.createElement('div');

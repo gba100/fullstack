@@ -11,7 +11,13 @@ app.use(express.static("public"));
 const fileName = 'items.txt';
 const filePath = path.join(__dirname, fileName);
 
-let items = fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf-8').trim() !== '' ? fs.readFileSync(filePath, 'utf-8').split(",") : [];
+let items = [];
+if (fs.existsSync(filePath)) {
+    const fileContent = fs.readFileSync(filePath, 'utf-8').trim();
+    if (fileContent !== '') {
+        items = fileContent.split(",").filter(item => item.trim() !== '');
+    }
+}
 
 app.get("/", function(req, res) {
     const today = new Date();
@@ -33,7 +39,7 @@ app.post("/", function(req, res) {
         const item = req.body.newItem.trim(); // Remove leading/trailing whitespaces
         if (item !== "") {
             items.push(item);
-            fs.appendFileSync(filePath, ',' + item);
+            fs.writeFileSync(filePath, items.join(","));
         }
     } else if (action === 'delete') {
         const itemIndex = parseInt(req.body.itemIndex);
